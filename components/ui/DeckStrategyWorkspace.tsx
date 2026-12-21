@@ -23,6 +23,7 @@ import {
   type FormEvent
 } from "react";
 import { updateDeckStrategyAction } from "@/app/(app)/decks/actions";
+import { useAdoptServerValue } from "@/components/hooks/useAdoptServerValue";
 import { useCoalescedAutosave } from "@/components/hooks/useCoalescedAutosave";
 import { Alert, AlertDescription } from "@/components/shadcn/alert";
 import { Button } from "@/components/shadcn/button";
@@ -56,6 +57,7 @@ import {
   type StrategyWorkspaceState
 } from "@/lib/decks/strategy-workspace";
 import type { Deck } from "@/types/index";
+import { requireActionSuccess } from "@/lib/client/action-result";
 
 type StrategyCategory = EditableStrategyLane;
 type StrategyDeck = Pick<
@@ -106,18 +108,23 @@ function getInitialState(deck: StrategyDeck) {
   return buildStrategyWorkspaceState(deck);
 }
 
-export function DeckStrategyWorkspace({ deck }: DeckStrategyWorkspaceProps) {
-  const initialState = useMemo(() => getInitialState(deck), [deck]);
-  const [workspace, setWorkspace] = useState<StrategyWorkspaceState>(initialState);
-  const workspaceRef = useRef(workspace);
-  const viewedVersionRef = useRef(deck.updatedAt);
-  const savedStrategyRef = useRef<Record<string, string>>({
+function getStoredStrategyFields(deck: StrategyDeck): Record<string, string> {
+  return {
     coreStrategy: deck.coreStrategy,
     generalNotes: deck.generalNotes,
     goPreference: deck.goPreference,
     resourcePlan: deck.resourcePlan,
     setupGoals: deck.setupGoals.join("\n")
-  });
+  };
+}
+
+export function DeckStrategyWorkspace({ deck }: DeckStrategyWorkspaceProps) {
+  const initialState = useMemo(() => getInitialState(deck), [deck]);
+  const [workspace, setWorkspace] = useState<StrategyWorkspaceState>(initialState);
+  const workspaceRef = useRef(workspace);
+  const viewedVersionRef = useRef(deck.updatedAt);
+  const savedWorkspaceRef = useRef(workspace);
+  const savedStrategyRef = useRef(getStoredStrategyFields(deck));
   const quickCaptureRef = useRef<HTMLInputElement | null>(null);
   const [quickCategory, setQuickCategory] = useState<StrategyCategory>("unsorted");
   const [quickNote, setQuickNote] = useState("");
@@ -143,6 +150,7 @@ export function DeckStrategyWorkspace({ deck }: DeckStrategyWorkspaceProps) {
   const {
     errorMessage,
     queueSave,
+    resetSavedValue,
     saveStatus
   } = useCoalescedAutosave({
     fallbackError: "Could not save strategy changes.",
@@ -165,10 +173,26 @@ export function DeckStrategyWorkspace({ deck }: DeckStrategyWorkspaceProps) {
       for (const [name, value] of Object.entries(savedStrategyRef.current)) {
         formData.set(`expected${name[0].toUpperCase()}${name.slice(1)}`, value);
       }
-      const result = await updateDeckStrategyAction(formData);
+      const result = requireActionSuccess(await updateDeckStrategyAction(formData));
       viewedVersionRef.current = result.updatedAt;
       savedStrategyRef.current = nextStrategy;
+      savedWorkspaceRef.current = nextState;
     }
+  });
+
+  useAdoptServerValue({
+    adopt(nextState) {
+      savedStrategyRef.current = getStoredStrategyFields(deck);
+      savedWorkspaceRef.current = nextState;
+      workspaceRef.current = nextState;
+      setWorkspace(nextState);
+      resetSavedValue(nextState);
+    },
+    currentValueRef: workspaceRef,
+    savedValueRef: savedWorkspaceRef,
+    serverValue: initialState,
+    serverVersion: deck.updatedAt,
+    viewedVersionRef
   });
 
   const normalizedQuery = query.trim().toLocaleLowerCase();

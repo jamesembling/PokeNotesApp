@@ -14,6 +14,7 @@ import {
   AppDialogHeader,
   AppDialogMobileFooter
 } from "@/components/ui/AppDialog";
+import { requireActionSuccess } from "@/lib/client/action-result";
 
 export type MatchNotesDialogProps = {
   logId: string;
@@ -65,7 +66,7 @@ function MatchNotesEditor({
     setIsSaving(true);
 
     try {
-      await saveMatchNotesAction(formData);
+      requireActionSuccess(await saveMatchNotesAction(formData));
       if (mountedRef.current) onOpenChange(false);
       router.refresh();
     } catch (error) {

@@ -544,7 +544,8 @@ test("matchup plan autosaves preserve header fields outside the plan patch", asy
   const harness = createHarness({ matchups: [existing] });
 
   await harness.writer.updateMatchupFields({
-    expectedUpdatedAt: "2026-07-10T12:00:00.000Z",
+    // Pages send the relational row's database timestamp, stamped after the legacy copy.
+    expectedUpdatedAt: "2026-07-10T12:00:00.004321+00:00",
     deckId: "deck-2",
     fields: {
       idealBench: "New bench",
@@ -555,6 +556,7 @@ test("matchup plan autosaves preserve header fields outside the plan patch", asy
     scope: "plan"
   });
 
+  assert.equal(harness.commitPlans[0]?.expectedChildUpdatedAt, existing.updatedAt);
   assert.deepEqual(harness.commitPlans[0]?.child, {
     ...existing,
     idealBench: "New bench",

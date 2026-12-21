@@ -132,6 +132,8 @@ export type DeckAggregateWriteAdapter = {
     deckId: string;
     kind: "deck-list" | "matchup";
   }): Promise<unknown[] | null>;
+  /** The `updated_at` a page shows for a Matchup, which the database sets on every write. */
+  loadMatchupVersion?(input: { deckId: string; matchupId: string }): Promise<string | null>;
 };
 
 export { isDeckListStaleVersionError } from "@/lib/decks/deck-list-errors";
@@ -448,9 +450,18 @@ export function createDeckAggregateWriter(
     }
 
     const currentFields = currentMatchup as Record<string, unknown>;
-    if (!getJsonTimestamp(currentFields, "updatedAt", "updated_at").trim()) {
+    const storedVersion = getJsonTimestamp(currentFields, "updatedAt", "updated_at").trim();
+    if (!storedVersion) {
       throw userFacingActionError("This matchup changed in another tab. Refresh the page and try again.");
     }
+    // Pages show the relational timestamp, but the commit compares the Legacy Deck Copy's
+    // timestamp as text. The database stamps the relational row just after the legacy copy,
+    // and again whenever a sibling Matchup saves, so a view at or after the stored version
+    // is current. The exact relational match covers an app clock running ahead of the
+    // database. The commit still compares the stored text, so a later save conflicts.
+    const viewedIsCurrent =
+      Date.parse(expectedUpdatedAt) >= Date.parse(storedVersion) ||
+      expectedUpdatedAt === (await adapter.loadMatchupVersion?.({ deckId, matchupId }));
     const mergedCommand: UpdateDeckMatchupCommand = {
       deckId,
       matchupId,
@@ -487,7 +498,7 @@ export function createDeckAggregateWriter(
     const commitResult = await adapter.commit({
       child: nextMatchup,
       deckId,
-      expectedChildUpdatedAt: expectedUpdatedAt,
+      expectedChildUpdatedAt: viewedIsCurrent ? storedVersion : expectedUpdatedAt,
       kind: "matchup",
       operation: "update",
       updatedAt: timestamp
@@ -797,6 +808,20 @@ export function createSupabaseDeckAggregateWriteAdapter(input: {
         storage: "relational",
         updatedAt: row.updated_at
       } satisfies DeckList;
+    },
+
+    async loadMatchupVersion({ deckId, matchupId }) {
+      const { data, error } = await supabase
+        .from("deck_matchups")
+        .select("updated_at")
+        .eq("user_id", userId)
+        .eq("deck_id", deckId)
+        .eq("id", matchupId)
+        .maybeSingle();
+      if (error) {
+        throw error;
+      }
+      return data?.updated_at ?? null;
     },
 
     async loadLegacyChildren({ deckId, kind }) {

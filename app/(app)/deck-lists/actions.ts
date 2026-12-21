@@ -4,7 +4,8 @@ import { redirect } from "next/navigation";
 import { requireAuth } from "@/lib/auth";
 import { setDeckListAssociation } from "@/lib/decks/deck-list-association-service";
 import { deleteDeckList } from "@/lib/decks/deck-list-service";
-import { resolveActionFailure, userFacingActionError } from "@/lib/server/action-errors";
+import { toActionFailureResult, userFacingActionError } from "@/lib/server/action-errors";
+import type { FailedActionResult } from "@/lib/server/action-errors";
 import { revalidateDeckAndLogWorkspace } from "@/lib/server/revalidation";
 import { createClient } from "@/lib/supabase/server";
 
@@ -29,7 +30,7 @@ async function getAffectedTournamentIds(
 
 export async function deleteDeckListAction(
   formData: FormData
-): Promise<never> {
+): Promise<FailedActionResult> {
   const deckListId = String(formData.get("deckListId") || "").trim();
   const [user, supabase] = await Promise.all([requireAuth(), createClient()]);
 
@@ -48,7 +49,7 @@ export async function deleteDeckListAction(
     });
 
   } catch (error) {
-    throw resolveActionFailure(error, {
+    return toActionFailureResult(error, {
       action: "deleteDeckList",
       area: "deck-lists",
       fallbackMessage: "We couldn't delete that Deck List right now.",
@@ -60,8 +61,9 @@ export async function deleteDeckListAction(
 }
 
 export async function setDeckListAssociationAction(
+  _previous: FailedActionResult | null,
   formData: FormData
-): Promise<never> {
+): Promise<FailedActionResult> {
   const deckListId = String(formData.get("deckListId") || "").trim();
   const deckId = String(formData.get("deckId") || "").trim() || null;
   const expectedUpdatedAt = String(formData.get("updatedAt") || "").trim();
@@ -88,7 +90,7 @@ export async function setDeckListAssociationAction(
     });
 
   } catch (error) {
-    throw resolveActionFailure(error, {
+    return toActionFailureResult(error, {
       action: "setDeckListAssociation",
       area: "deck-lists",
       fallbackMessage: "We couldn't update that Deck List association right now.",
