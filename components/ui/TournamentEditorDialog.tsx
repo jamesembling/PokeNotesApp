@@ -168,8 +168,7 @@ export function TournamentEditorDialog({
   const [deleteState, setDeleteState] = useState<DeleteState>("idle");
   const [showDeleteConfirmation, setShowDeleteConfirmation] = useState(false);
   const [actionError, setActionError] = useState("");
-  const [creationKey] = useState(() => crypto.randomUUID());
-  const [commandKey] = useState(() => crypto.randomUUID());
+  const [requestKey, setRequestKey] = useState(() => crypto.randomUUID());
 
   const placementOptions = useMemo(() => getPlacementOptionsForCategory(category), [category]);
   const formatOptions = useMemo(() => {
@@ -225,6 +224,9 @@ export function TournamentEditorDialog({
   }
 
   function resetState() {
+    // One key covers one opening of this dialog, so a retry stays idempotent while the next
+    // save is a new request.
+    setRequestKey(crypto.randomUUID());
     setCategory(tournament?.category ?? "");
     setPlacement(tournament?.placement ?? "");
     setParticipation(tournament?.participation ?? "player");
@@ -430,7 +432,7 @@ export function TournamentEditorDialog({
             >
               {isEditing && tournament ? <input name="tournamentId" type="hidden" value={tournament.id} /> : null}
               {isEditing && tournament ? <input name="expectedUpdatedAt" type="hidden" value={tournament.updatedAt} /> : null}
-              <input name={isEditing ? "commandKey" : "creationKey"} type="hidden" value={isEditing ? commandKey : creationKey} />
+              <input name={isEditing ? "commandKey" : "creationKey"} type="hidden" value={requestKey} />
               <input name="redirectTo" type="hidden" value={pathname} />
               <input name="linkedDeckId" type="hidden" value={tournament?.linkedDeckId ?? ""} />
               <input name="linkedDeckListId" type="hidden" value={tournament?.linkedDeckListId ?? ""} />
