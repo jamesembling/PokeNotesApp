@@ -123,7 +123,7 @@ export function TournamentRoundEditorDialog({
   const closeTimerRef = useRef<number | null>(null);
   const navigationTimerRef = useRef<number | null>(null);
   const isEditing = Boolean(round?.id);
-  const [creationKey] = useState(() => crypto.randomUUID());
+  const [creationKey, setCreationKey] = useState(() => crypto.randomUUID());
   const [isOpen, setIsOpen] = useState(initialOpen);
   const [selectedSprites, setSelectedSprites] = useState<string[]>(round?.opponentDeckSprites.slice(0, 2) ?? []);
   const [specialResult, setSpecialResult] = useState<TournamentRoundSpecialResult | "">(roundSpecialResult ?? "");
@@ -152,6 +152,9 @@ export function TournamentRoundEditorDialog({
   }
 
   function resetState() {
+    // One key covers one opening of this dialog, so a retry stays idempotent while the next
+    // round is a new request.
+    setCreationKey(crypto.randomUUID());
     setSelectedSprites(round?.opponentDeckSprites.slice(0, 2) ?? []);
     setSpecialResult(roundSpecialResult ?? "");
     setGameResults([
