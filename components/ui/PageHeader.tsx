@@ -85,7 +85,7 @@ export function PageHeader({
           <div className="space-y-2">
             <div className={mobileAction ? "flex items-start justify-between gap-4 sm:block" : undefined}>
               {hasTitle ? (
-                <PageTitle>
+                <PageTitle className={mobileAction ? "min-w-0 [overflow-wrap:anywhere]" : undefined}>
                   {mobileTitle ? (
                     <>
                       <span className="sm:hidden">{mobileTitle}</span>

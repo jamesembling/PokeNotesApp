@@ -153,7 +153,7 @@ if(groups.size===0){
     details.open=first;
     details.style.cssText="content-visibility:auto;contain-intrinsic-size:128px";
     const summary=make("summary","cursor-pointer list-none py-3 [&::-webkit-details-marker]:hidden");
-    const layout=make("div","grid gap-4 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-center");
+    const layout=make("div","grid gap-4 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center");
     const titleGrid=make("div","grid gap-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center");
     const titleWrapper=make("div");
     const titleRow=make("div","flex items-start justify-between gap-3 sm:block");
@@ -172,7 +172,7 @@ if(groups.size===0){
     titleWrapper.append(titleRow);
     titleGrid.append(titleWrapper);
     layout.append(titleGrid);
-    const desktopScore=make("div","hidden items-center self-center lg:flex lg:gap-2.5");
+    const desktopScore=make("div","hidden items-center self-center sm:flex sm:gap-2.5");
     const desktopScoreText=make("div","text-right");
     desktopScoreText.append(make("p",scoreClass,score));
     desktopScore.append(desktopScoreText,chevron(chevronClass));
@@ -183,7 +183,7 @@ if(groups.size===0){
       const rows=make("div","flex flex-col gap-2");
       for(const log of group.logs){
         const tone=log.result==="Win"?"bg-win-bg":"bg-loss-bg";
-        const row=make("div","group relative grid w-full grid-cols-[2.5rem_minmax(0,1fr)_2.5rem] items-center gap-1.5 overflow-hidden rounded-[10px] border border-border p-3 text-left sm:grid-cols-[4.25rem_minmax(0,1fr)_3.5rem_4.25rem_1.25rem] sm:gap-3 sm:px-4 sm:py-4 lg:grid-cols-[5rem_minmax(0,1fr)_4rem_5rem_1.25rem] lg:gap-4 lg:px-5 "+tone);
+        const row=make("div","group relative grid w-full grid-cols-[2.5rem_minmax(0,1fr)_2.5rem] items-center gap-1.5 overflow-hidden rounded-[10px] border border-border p-3 text-left sm:grid-cols-[5.5rem_minmax(0,1fr)_3.5rem_5.5rem_1.25rem] sm:gap-3 sm:px-4 sm:py-4 lg:grid-cols-[5rem_minmax(0,1fr)_4rem_5rem_1.25rem] lg:gap-4 lg:px-5 "+tone);
         row.setAttribute("aria-disabled","true");
         row.style.cssText="content-visibility:auto;contain-intrinsic-size:96px";
         addSprites(row,log.selfDeckSprites,"start","xs");

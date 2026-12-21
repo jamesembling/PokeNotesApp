@@ -1,15 +1,13 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { ArrowUpRight, Bookmark, Search } from "lucide-react";
 import { pinEvent, saveEventFilters, unpinEvent } from "@/app/(app)/dashboard/actions";
 import { isUpcomingLimitlessEvent, withinUpcomingWindow, type EventFilters, type UpcomingLimitlessEvent } from "@/lib/tournaments/limitless-events";
 import type { UserEventState } from "@/lib/db/upcoming-events";
 import styles from "./upcoming-events.module.css";
-import { createStableDateTimeFormatter } from "@/lib/date-time";
+import { APP_TIME_ZONE, createStableDateTimeFormatter } from "@/lib/date-time";
 
-const dateFormatter = new Intl.DateTimeFormat("en-GB", { weekday: "short", day: "numeric", month: "short" });
-const timeFormatter = new Intl.DateTimeFormat("en-GB", { hour: "2-digit", minute: "2-digit" });
 const numberFormatter = new Intl.NumberFormat("en-GB");
 const snapshotFormatter = createStableDateTimeFormatter({ day: "numeric", month: "short", timeZone: "UTC" }, { hour: "2-digit", minute: "2-digit", timeZone: "UTC", timeZoneName: "short" });
 const EVENT_REFRESH_MS = 15 * 60 * 1000;
@@ -27,9 +25,26 @@ function savedTimeLabel(filters: EventFilters) {
   return `Before ${filters.to}`;
 }
 
-function eventLocalMinutes(event: UpcomingLimitlessEvent) {
-  const date = new Date(event.startsAt);
-  return date.getHours() * 60 + date.getMinutes();
+type EventClock = { date: Intl.DateTimeFormat; time: Intl.DateTimeFormat };
+
+function createEventClock(timeZone: string): EventClock {
+  return {
+    date: new Intl.DateTimeFormat("en-GB", { weekday: "short", day: "numeric", month: "short", timeZone }),
+    time: new Intl.DateTimeFormat("en-GB", { hour: "2-digit", minute: "2-digit", timeZone })
+  };
+}
+
+const appClock = createEventClock(APP_TIME_ZONE);
+let browserClock: EventClock | null = null;
+const subscribeToNothing = () => () => {};
+
+/** The server cannot know the viewer's time zone, so hydrate in UK time and then switch. */
+function useEventClock() {
+  return useSyncExternalStore(
+    subscribeToNothing,
+    () => (browserClock ??= createEventClock(Intl.DateTimeFormat().resolvedOptions().timeZone)),
+    () => appClock
+  );
 }
 
 function timeMinutes(value: string) {
@@ -39,11 +54,13 @@ function timeMinutes(value: string) {
 }
 
 function EventRow({
+  clock,
   event,
   pinned,
   disabled,
   onPin
 }: {
+  clock: EventClock;
   event: UpcomingLimitlessEvent;
   pinned: boolean;
   disabled: boolean;
@@ -56,8 +73,8 @@ function EventRow({
   return (
     <li className={styles.eventRow}>
       <div className={styles.eventWhen}>
-        <span>{dateFormatter.format(start)}</span>
-        <strong>{timeFormatter.format(start)}</strong>
+        <span>{clock.date.format(start)}</span>
+        <strong>{clock.time.format(start)}</strong>
       </div>
       <div className={styles.eventInfo}>
         <a href={event.url} rel="noopener noreferrer" target="_blank">
@@ -97,6 +114,7 @@ export function UpcomingEvents({
   persistenceAvailable: boolean;
   initialState: UserEventState;
 }) {
+  const clock = useEventClock();
   const [filters, setFilters] = useState<EventFilters>(initialState.filters);
   const [currentFeed, setCurrentFeed] = useState(events);
   const [feedStale, setFeedStale] = useState(stale);
@@ -207,7 +225,8 @@ export function UpcomingEvents({
   const selectedTimeChoice = timeChoices.find((choice) => choice.from === filters.from && choice.to === filters.to);
   const filtered = currentFeed.filter((event) => {
     if (normalizedQuery && !`${event.name} ${event.organizer}`.toLocaleLowerCase().includes(normalizedQuery)) return false;
-    const minutes = eventLocalMinutes(event);
+    const minutes = timeMinutes(clock.time.format(new Date(event.startsAt)));
+    if (minutes === null) return false;
     if (from !== null && to !== null && from > to) return minutes >= from || minutes <= to;
     return (from === null || minutes >= from) && (to === null || minutes <= to);
   });
@@ -291,7 +310,7 @@ export function UpcomingEvents({
           {saveError ? <p className={styles.error} role="alert">{saveError}</p> : null}
           {feedUnavailable ? <p className={styles.message}>Limitless events could not be loaded. Try refreshing the dashboard.</p> : null}
           {!feedUnavailable && filtered.length === 0 ? <p className={styles.message}>No events match. Choose another time of day or change your search.</p> : null}
-          <ul className={styles.eventList}>{visible.map((event) => <EventRow disabled={!ready || pendingPins.includes(event.id)} event={event} key={event.id} onPin={togglePin} pinned={pinnedIds.has(event.id)} />)}</ul>
+          <ul className={styles.eventList}>{visible.map((event) => <EventRow clock={clock} disabled={!ready || pendingPins.includes(event.id)} event={event} key={event.id} onPin={togglePin} pinned={pinnedIds.has(event.id)} />)}</ul>
           {!showAll && filtered.length > visible.length ? (
             <button className={styles.moreButton} onClick={() => setShowAll(true)} type="button">Show all {filtered.length} events</button>
           ) : null}
@@ -299,7 +318,7 @@ export function UpcomingEvents({
         <div className={`${styles.pinnedPanel} ${mobilePanel === "all" ? styles.mobileHidden : ""}`}>
           <div className={styles.panelHeading}><h3>Pinned</h3><span>{pinnedEvents.length}</span></div>
           {pinnedEvents.length === 0 ? <p className={styles.pinnedEmpty}>Events you’re considering will appear here. Use the bookmark beside any event to pin it.</p> : null}
-          <ul className={styles.eventList}>{pinnedEvents.map((event) => <EventRow disabled={!ready || pendingPins.includes(event.id)} event={event} key={event.id} onPin={togglePin} pinned />)}</ul>
+          <ul className={styles.eventList}>{pinnedEvents.map((event) => <EventRow clock={clock} disabled={!ready || pendingPins.includes(event.id)} event={event} key={event.id} onPin={togglePin} pinned />)}</ul>
         </div>
       </div>
     </section>

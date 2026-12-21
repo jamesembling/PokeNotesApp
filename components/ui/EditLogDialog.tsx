@@ -327,7 +327,7 @@ export function EditLogDialog({
               description="Update the battle log date, format, linked deck, deck list, and Pokemon."
               title="Edit Battle Log"
             />
-            <div className="min-h-0 min-w-0 flex-1 touch-pan-y overflow-y-auto overflow-x-hidden overscroll-contain p-3 pr-1 [-webkit-overflow-scrolling:touch] [scrollbar-gutter:stable] sm:p-4 sm:pr-2 lg:p-5">
+            <div className="min-h-0 min-w-0 flex-1 touch-pan-y overflow-y-auto overflow-x-hidden overscroll-contain p-3 [-webkit-overflow-scrolling:touch] [scrollbar-gutter:stable] sm:p-4 sm:pr-2 lg:p-5">
             <form
               className="flex min-w-0 flex-col gap-6"
               onSubmit={(event) => {
