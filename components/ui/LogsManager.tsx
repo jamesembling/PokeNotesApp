@@ -668,22 +668,19 @@ export function LogsManager({
 
         {groups.length > 0 ? (
           <div className="space-y-3">
-            {groups.map((group, index) => (
+            {groups.map((group) => (
               <details
                 className="group border-b border-border open:border-b-0"
                 key={group.date}
                 onToggle={(event) => toggleGroup(group.date, event.currentTarget.open)}
-                open={
-                  openGroupDates.includes(group.date) ||
-                  (index === 0 && openGroupDates.length === 0)
-                }
+                open={openGroupDates.includes(group.date)}
                 style={{
                   contentVisibility: "auto",
                   containIntrinsicSize: "128px"
                 }}
               >
                 <summary className="cursor-pointer list-none py-3 [&::-webkit-details-marker]:hidden">
-                  <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-center">
+                  <div className="grid gap-4 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center">
                     <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center">
                       <div>
                         <div className="flex items-start justify-between gap-3 sm:block">
@@ -700,7 +697,7 @@ export function LogsManager({
                         </div>
                       </div>
                     </div>
-                    <div className="hidden items-center self-center lg:flex lg:gap-2.5">
+                    <div className="hidden items-center self-center sm:flex sm:gap-2.5">
                       <div className="text-right">
                         <p className="font-display text-[1.5rem] font-semibold leading-none tracking-[-0.04em] text-card-foreground">
                           {group.wins}-{group.losses}

@@ -87,8 +87,8 @@ function LogRowComponent({
 
   const cardClasses = [
     variant === "flat"
-      ? "group relative grid w-full grid-cols-[2.5rem_minmax(0,1fr)_2.5rem] items-center gap-1.5 overflow-hidden rounded-[10px] border border-border p-3 text-left sm:grid-cols-[4.25rem_minmax(0,1fr)_3.5rem_4.25rem_1.25rem] sm:gap-3 sm:px-4 sm:py-4 lg:grid-cols-[5rem_minmax(0,1fr)_4rem_5rem_1.25rem] lg:gap-4 lg:px-5"
-      : "group relative grid w-full grid-cols-[2.5rem_minmax(0,1fr)_2.5rem] items-center gap-1.5 overflow-hidden rounded-[10px] border p-3 text-left sm:grid-cols-[4.25rem_minmax(0,1fr)_3.5rem_4.25rem_1.25rem] sm:gap-3 sm:px-4 sm:py-4 lg:grid-cols-[5rem_minmax(0,1fr)_4rem_5rem_1.25rem] lg:gap-4 lg:px-5",
+      ? "group relative grid w-full grid-cols-[2.5rem_minmax(0,1fr)_2.5rem] items-center gap-1.5 overflow-hidden rounded-[10px] border border-border p-3 text-left sm:grid-cols-[5.5rem_minmax(0,1fr)_3.5rem_5.5rem_1.25rem] sm:gap-3 sm:px-4 sm:py-4 lg:grid-cols-[5rem_minmax(0,1fr)_4rem_5rem_1.25rem] lg:gap-4 lg:px-5"
+      : "group relative grid w-full grid-cols-[2.5rem_minmax(0,1fr)_2.5rem] items-center gap-1.5 overflow-hidden rounded-[10px] border p-3 text-left sm:grid-cols-[5.5rem_minmax(0,1fr)_3.5rem_5.5rem_1.25rem] sm:gap-3 sm:px-4 sm:py-4 lg:grid-cols-[5rem_minmax(0,1fr)_4rem_5rem_1.25rem] lg:gap-4 lg:px-5",
     logEntryRolloverClassName,
     focusRolloverClassName,
     managementMode && selected ? "ring-2 ring-inset ring-ring/45" : "",
@@ -103,7 +103,7 @@ function LogRowComponent({
     variant === "flat" ? flatToneClasses : toneClasses
   ].join(" ");
   const managementLinkClasses =
-    "grid min-w-0 grid-cols-[2.5rem_minmax(0,1fr)_2.5rem] items-center gap-1.5 p-3 text-left outline-none sm:grid-cols-[4.25rem_minmax(0,1fr)_3.5rem_4.25rem] sm:gap-3 sm:px-4 sm:py-4 lg:grid-cols-[5rem_minmax(0,1fr)_4rem_5rem] lg:gap-4 lg:px-5";
+    "grid min-w-0 grid-cols-[2.5rem_minmax(0,1fr)_2.5rem] items-center gap-1.5 p-3 text-left outline-none sm:grid-cols-[5.5rem_minmax(0,1fr)_3.5rem_5.5rem] sm:gap-3 sm:px-4 sm:py-4 lg:grid-cols-[5rem_minmax(0,1fr)_4rem_5rem] lg:gap-4 lg:px-5";
 
   const content = (
     <>

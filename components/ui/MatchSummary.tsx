@@ -240,7 +240,7 @@ function PlayerPanel({
       ].join(" ")}
     >
       <SpriteStrip className="gap-1.5" maxVisible={2} size="lg" sprites={sprites} />
-      <div className="space-y-1">
+      <div className="max-w-full space-y-1">
         <p className="truncate text-[0.98rem] font-semibold tracking-[-0.02em] text-card-foreground sm:text-[1rem]">
           {label}
         </p>
@@ -297,8 +297,8 @@ export function MatchSummary({
   return (
     <section aria-labelledby="match-summary-heading" className="border-b border-border pb-6">
       <div className="flex flex-col gap-5">
-        <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between lg:grid lg:grid-cols-[minmax(0,1fr)_auto] lg:items-start">
-          <div className="min-w-0 space-y-2">
+        <div className="flex flex-col gap-4 sm:flex-row sm:flex-wrap sm:items-start sm:justify-between">
+          <div className="min-w-0 space-y-2 sm:shrink-0">
             <SectionTitle id="match-summary-heading" size="lg">
               Match Summary
             </SectionTitle>
@@ -309,7 +309,7 @@ export function MatchSummary({
             </p>
           </div>
 
-          {actions ? <div className="flex shrink-0 flex-wrap items-center gap-3 lg:justify-end">{actions}</div> : null}
+          {actions ? <div className="flex min-w-0 flex-wrap items-center gap-3">{actions}</div> : null}
         </div>
 
         <div className="border-t border-border pt-5">

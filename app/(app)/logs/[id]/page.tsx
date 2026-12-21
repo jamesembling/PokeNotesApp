@@ -12,6 +12,7 @@ import { PageTitle } from "@/components/ui/Typography";
 import { requireUser } from "@/lib/auth";
 import { getBattleLogOpponentDisplayName } from "@/lib/battle-log/display";
 import { projectOwnerBattleLogDetail } from "@/lib/battle-log/detail-projection";
+import { APP_TIME_ZONE } from "@/lib/date-time";
 import { getLogDetailSummaryById } from "@/lib/db/logs";
 import { measureServerCallWithTiming } from "@/lib/server/perf";
 
@@ -26,6 +27,7 @@ const IMPORTED_AT_FORMATTER = new Intl.DateTimeFormat("en-GB", {
   hour: "2-digit",
   minute: "2-digit",
   month: "short",
+  timeZone: APP_TIME_ZONE,
   year: "numeric"
 });
 
