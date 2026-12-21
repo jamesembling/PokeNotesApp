@@ -2,6 +2,8 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {
   buildDeckListSelectionOptions,
+  deckListsDbTestHooks,
+  getDeckListUsageCounts,
   type DeckListSelectionSource
 } from "@/lib/db/deck-lists";
 import {
@@ -93,4 +95,34 @@ test("changing strategy clears a Deck List selection that no longer matches", ()
     ),
     { deckId: "", deckListId: "", selectionKey: "" }
   );
+});
+
+test("Deck List usage counts every linked record beyond one capped API page", async (t) => {
+  const tables: Record<string, Array<Record<string, string>>> = {
+    logs: Array.from({ length: 1200 }, (_, index) => ({
+      linked_deck_list_id: index % 2 ? "list-b" : "list-a",
+      result: index < 700 ? "Win" : "Loss"
+    })),
+    tournaments: [{ linked_deck_list_id: "list-a" }]
+  };
+  t.mock.method(deckListsDbTestHooks, "createClient", (async () => ({
+    from: (table: string) => {
+      const query = {
+        select: () => query,
+        eq: () => query,
+        not: () => query,
+        order: () => query,
+        range: async (from: number, to: number) => ({
+          data: tables[table].slice(from, Math.min(to + 1, from + 1000)),
+          error: null
+        })
+      };
+      return query;
+    }
+  })) as unknown as typeof deckListsDbTestHooks.createClient);
+
+  assert.deepEqual(Object.fromEntries(await getDeckListUsageCounts("owner")), {
+    "list-a": { battleLogs: 600, losses: 250, tournaments: 1, wins: 350 },
+    "list-b": { battleLogs: 600, losses: 250, tournaments: 0, wins: 350 }
+  });
 });

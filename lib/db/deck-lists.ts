@@ -1,6 +1,7 @@
 import { createClient } from "@/lib/supabase/server";
 import { getReadSortedDeckCards } from "@/lib/deck-lists/read-sort";
 import { makeDeckListSelectionKey } from "@/lib/log-import/deck-list-selection";
+import { fetchAllRows } from "@/lib/supabase/fetch-all";
 import {
   resolveDeckListReference,
   type DeckListReferenceRecord,
@@ -9,6 +10,8 @@ import {
 import type { DeckCard, DeckList, DeckListSelectionOption } from "@/types/index";
 
 type SupabaseClient = Awaited<ReturnType<typeof createClient>>;
+
+export const deckListsDbTestHooks = { createClient };
 
 export type DeckListSelectionSource = DeckListSelectionOption & {
   source?: "legacy" | "relational";
@@ -530,46 +533,42 @@ export async function getRelationalDeckListSourceOptions(
     .sort(compareDeckListsByRecency);
 }
 
+/** Counts every linked Battle Log and Tournament, paging past the API's row cap. */
 export async function getDeckListUsageCounts(
-  userId: string,
-  deckListIds: string[]
+  userId: string
 ): Promise<Map<string, DeckListUsageCount>> {
-  const uniqueDeckListIds = Array.from(new Set(deckListIds));
-  if (uniqueDeckListIds.length === 0) {
-    return new Map();
-  }
-
-  const supabase = await createClient();
-  const [logResult, tournamentResult] = await Promise.all([
-    supabase
-      .from("logs")
-      .select("linked_deck_list_id,result")
-      .eq("user_id", userId)
-      .in("linked_deck_list_id", uniqueDeckListIds),
-    supabase
-      .from("tournaments")
-      .select("linked_deck_list_id")
-      .eq("user_id", userId)
-      .in("linked_deck_list_id", uniqueDeckListIds)
+  const supabase = await deckListsDbTestHooks.createClient();
+  const [logs, tournaments] = await Promise.all([
+    fetchAllRows<{ linked_deck_list_id: string | null; result: string }>((from, to) =>
+      supabase
+        .from("logs")
+        .select("linked_deck_list_id,result")
+        .eq("user_id", userId)
+        .not("linked_deck_list_id", "is", null)
+        .order("id", { ascending: true })
+        .range(from, to)
+    ),
+    fetchAllRows<{ linked_deck_list_id: string | null }>((from, to) =>
+      supabase
+        .from("tournaments")
+        .select("linked_deck_list_id")
+        .eq("user_id", userId)
+        .not("linked_deck_list_id", "is", null)
+        .order("id", { ascending: true })
+        .range(from, to)
+    )
   ]);
 
-  if (logResult.error) {
-    throw logResult.error;
-  }
-  if (tournamentResult.error) {
-    throw tournamentResult.error;
+  const counts = new Map<string, DeckListUsageCount>();
+  function usageFor(deckListId: string) {
+    const usage = counts.get(deckListId) ?? { battleLogs: 0, losses: 0, tournaments: 0, wins: 0 };
+    counts.set(deckListId, usage);
+    return usage;
   }
 
-  const counts = new Map<string, DeckListUsageCount>(
-    uniqueDeckListIds.map((id) => [
-      id,
-      { battleLogs: 0, losses: 0, tournaments: 0, wins: 0 }
-    ])
-  );
-  for (const row of logResult.data ?? []) {
-    const deckListId = row.linked_deck_list_id;
-    if (deckListId && counts.has(deckListId)) {
-      const usage = counts.get(deckListId)!;
+  for (const row of logs) {
+    if (row.linked_deck_list_id) {
+      const usage = usageFor(row.linked_deck_list_id);
       usage.battleLogs += 1;
       if (row.result === "Win") {
         usage.wins += 1;
@@ -578,10 +577,9 @@ export async function getDeckListUsageCounts(
       }
     }
   }
-  for (const row of tournamentResult.data ?? []) {
-    const deckListId = row.linked_deck_list_id;
-    if (deckListId && counts.has(deckListId)) {
-      counts.get(deckListId)!.tournaments += 1;
+  for (const row of tournaments) {
+    if (row.linked_deck_list_id) {
+      usageFor(row.linked_deck_list_id).tournaments += 1;
     }
   }
 

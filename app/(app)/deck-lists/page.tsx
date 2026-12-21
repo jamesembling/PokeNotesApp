@@ -8,11 +8,10 @@ import { getDeckLists, getDeckListUsageCounts } from "@/lib/db/deck-lists";
 
 export default async function DeckListsPage() {
   const user = await requireUser();
-  const deckLists = await getDeckLists(user.id);
-  const usageCounts = await getDeckListUsageCounts(
-    user.id,
-    deckLists.map((deckList) => deckList.id)
-  );
+  const [deckLists, usageCounts] = await Promise.all([
+    getDeckLists(user.id),
+    getDeckListUsageCounts(user.id)
+  ]);
   const defaultCreatedBy =
     user.user_metadata?.full_name ||
     user.user_metadata?.name ||

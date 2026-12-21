@@ -1,6 +1,7 @@
 import { cache } from "react";
 import { createClient } from "@/lib/supabase/server";
 import { measureServerCall } from "@/lib/server/perf";
+import { fetchAllRows } from "@/lib/supabase/fetch-all";
 import type {
   Tournament,
   TournamentDeckListSnapshot,
@@ -484,31 +485,38 @@ export async function getTournamentSummaries(userId: string): Promise<Tournament
 
 async function getAllTournamentRoundsForUser(userId: string) {
   const supabase = await createClient();
-  const { data, error } = await measureServerCall("db.tournaments.roundsAll", async () =>
-    await supabase
-      .from("tournament_rounds")
-      .select(
-        [
-          "id",
-          "tournament_id",
-          "user_id",
-          "round_number",
-          "opponent_deck_name",
-          "opponent_deck_sprites",
-          "result",
-          "notes",
-          "created_at",
-          "updated_at"
-        ].join(",")
-      )
-      .eq("user_id", userId)
-      .order("created_at", { ascending: false })
-  );
 
-  if (error) {
-    rethrowIfSchemaMissing(error);
+  try {
+    const rows = await measureServerCall("db.tournaments.roundsAll", () =>
+      fetchAllRows<TournamentRoundRow>((from, to) =>
+        supabase
+          .from("tournament_rounds")
+          .select(
+            [
+              "id",
+              "tournament_id",
+              "user_id",
+              "round_number",
+              "opponent_deck_name",
+              "opponent_deck_sprites",
+              "result",
+              "notes",
+              "created_at",
+              "updated_at"
+            ].join(",")
+          )
+          .eq("user_id", userId)
+          .order("created_at", { ascending: false })
+          .order("id", { ascending: true })
+          .range(from, to) as unknown as PromiseLike<{
+          data: TournamentRoundRow[] | null;
+          error: unknown;
+        }>
+      )
+    );
+    return rows.map(mapTournamentRoundRow);
+  } catch (error) {
+    rethrowIfSchemaMissing(error as PostgrestLikeError);
     throw error;
   }
-
-  return (((data ?? []) as unknown) as TournamentRoundRow[]).map(mapTournamentRoundRow);
 }
