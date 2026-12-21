@@ -17,7 +17,6 @@ import { getDefaultSyncedSiteFormat } from "@/lib/formats/catalog";
 import { getAllLogsForDeck } from "@/lib/db/logs";
 import { getDeckLinkCandidates } from "@/lib/log-import/deck-linking";
 import {
-  resolveActionFailure,
   toActionFailureResult,
   userFacingActionError
 } from "@/lib/server/action-errors";
@@ -39,14 +38,16 @@ function parseSelectedSprites(formData: FormData) {
   });
 }
 
-type SaveActionResult = {
+type SavedActionResult = {
   ok: true;
   redirectTo: string;
 };
 
-type VersionedSaveActionResult = SaveActionResult & { updatedAt: string };
+type SaveActionResult = SavedActionResult | FailedActionResult;
 
-type MatchupSaveActionResult = SaveActionResult | FailedActionResult;
+type VersionedSaveActionResult =
+  | (SavedActionResult & { updatedAt: string })
+  | FailedActionResult;
 
 export async function loadDeckLinkedLogsAction(deckId: string) {
   const user = await requireAuth();
@@ -124,7 +125,7 @@ export async function createDeckAction(formData: FormData): Promise<SaveActionRe
       redirectTo: `/decks/${deckId}`
     };
   } catch (error) {
-    throw resolveActionFailure(error, {
+    return toActionFailureResult(error, {
       action: "createDeck",
       area: "decks",
       deckId,
@@ -158,12 +159,23 @@ export async function updateDeckAction(formData: FormData): Promise<SaveActionRe
         archetype_id: archetypeId,
         format:
           String(formData.get("format") || "").trim() || (await getDefaultSyncedSiteFormat()),
-        go_preference: parseGoPreference(formData.get("goPreference")),
         deck_pokemon: selectedSprites,
-        core_strategy: String(formData.get("coreStrategy") || "").trim(),
-        general_notes: String(formData.get("generalNotes") || "").trim(),
-        setup_goals: parseLines(String(formData.get("setupGoals") || "")),
-        resource_plan: String(formData.get("resourcePlan") || "").trim(),
+        // The editor omits Strategy fields the user left alone.
+        ...(formData.has("goPreference")
+          ? { go_preference: parseGoPreference(formData.get("goPreference")) }
+          : {}),
+        ...(formData.has("coreStrategy")
+          ? { core_strategy: String(formData.get("coreStrategy") || "").trim() }
+          : {}),
+        ...(formData.has("generalNotes")
+          ? { general_notes: String(formData.get("generalNotes") || "").trim() }
+          : {}),
+        ...(formData.has("setupGoals")
+          ? { setup_goals: parseLines(String(formData.get("setupGoals") || "")) }
+          : {}),
+        ...(formData.has("resourcePlan")
+          ? { resource_plan: String(formData.get("resourcePlan") || "").trim() }
+          : {}),
         updated_at: new Date().toISOString()
       })
       .eq("id", deckId)
@@ -185,7 +197,7 @@ export async function updateDeckAction(formData: FormData): Promise<SaveActionRe
       redirectTo: withRefreshToken(getFormRedirectPath(formData, `/decks/${deckId}`))
     };
   } catch (error) {
-    throw resolveActionFailure(error, {
+    return toActionFailureResult(error, {
       action: "updateDeck",
       area: "decks",
       deckId,
@@ -215,7 +227,7 @@ export async function updateDeckStrategyAction(formData: FormData): Promise<Vers
       redirectTo: withRefreshToken(`/decks/${deckId}`)
     };
   } catch (error) {
-    throw resolveActionFailure(error, {
+    return toActionFailureResult(error, {
       action: "updateDeckStrategy",
       area: "decks",
       deckId,
@@ -290,7 +302,7 @@ export async function deleteDeckAction(formData: FormData): Promise<SaveActionRe
       redirectTo: withRefreshToken("/decks")
     };
   } catch (error) {
-    throw resolveActionFailure(error, {
+    return toActionFailureResult(error, {
       action: "deleteDeck",
       area: "decks",
       deckId,
@@ -302,7 +314,7 @@ export async function deleteDeckAction(formData: FormData): Promise<SaveActionRe
 
 export async function createDeckMatchupAction(
   formData: FormData
-): Promise<MatchupSaveActionResult> {
+): Promise<SaveActionResult> {
   const deckId = String(formData.get("deckId") || "").trim();
   const matchupId = crypto.randomUUID();
   const [user, supabase] = await Promise.all([requireAuth(), createClient()]);
@@ -338,7 +350,7 @@ export async function createDeckMatchupAction(
 
 export async function updateDeckMatchupAction(
   formData: FormData
-): Promise<MatchupSaveActionResult> {
+): Promise<SaveActionResult> {
   const deckId = String(formData.get("deckId") || "").trim();
   const matchupId = String(formData.get("matchupId") || "").trim();
   const [user, supabase] = await Promise.all([requireAuth(), createClient()]);
@@ -389,7 +401,7 @@ export async function updateDeckMatchupPlanAction(
       redirectTo: withRefreshToken(`/decks/${result.deckId}/matchups/${result.matchupId}`)
     };
   } catch (error) {
-    throw resolveActionFailure(error, {
+    return toActionFailureResult(error, {
       action: "updateDeckMatchupPlan",
       area: "decks",
       deckId,
@@ -419,7 +431,7 @@ export async function updateDeckMatchupHeaderAction(
       redirectTo: withRefreshToken(`/decks/${result.deckId}/matchups/${result.matchupId}`)
     };
   } catch (error) {
-    throw resolveActionFailure(error, {
+    return toActionFailureResult(error, {
       action: "updateDeckMatchupHeader",
       area: "decks",
       deckId,
@@ -462,7 +474,7 @@ export async function saveDeckListAction(formData: FormData): Promise<SaveAction
       redirectTo: withRefreshToken(redirectPath)
     };
   } catch (error) {
-    throw resolveActionFailure(error, {
+    return toActionFailureResult(error, {
       action: deckListId ? "updateDeckList" : "createDeckList",
       area: "decks",
       deckId,

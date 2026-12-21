@@ -19,6 +19,7 @@ type DeleteConfirmDialogProps = {
   confirmLabel: string;
   description?: string;
   disabled?: boolean;
+  error?: string;
   message: string;
   onCancel?: () => void;
   onConfirm: () => void;
@@ -33,6 +34,7 @@ export function DeleteConfirmDialog({
   confirmLabel,
   description,
   disabled = false,
+  error,
   message,
   onCancel,
   onConfirm,
@@ -75,6 +77,9 @@ export function DeleteConfirmDialog({
           <DialogDescription>{message}</DialogDescription>
           {description ? (
             <p className="text-sm text-foreground">{description}</p>
+          ) : null}
+          {error ? (
+            <p className="text-sm font-medium text-loss-strong" role="alert">{error}</p>
           ) : null}
         </DialogHeader>
         <DialogFooter>

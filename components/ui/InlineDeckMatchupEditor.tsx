@@ -14,8 +14,9 @@ import {
   Plus,
   Trash2
 } from "lucide-react";
-import { useEffect, useRef, useState, type DragEvent, type FormEvent } from "react";
+import { useRef, useState, type DragEvent, type FormEvent } from "react";
 import { updateDeckMatchupPlanAction } from "@/app/(app)/decks/actions";
+import { useAdoptServerValue } from "@/components/hooks/useAdoptServerValue";
 import { useMatchupViewedVersion } from "@/components/hooks/useMatchupViewedVersion";
 import { useCoalescedAutosave } from "@/components/hooks/useCoalescedAutosave";
 import { Alert, AlertDescription } from "@/components/shadcn/alert";
@@ -47,6 +48,7 @@ import {
   serializeStrategyNotes
 } from "@/lib/decks/strategy-workspace";
 import type { DeckMatchup } from "@/types/index";
+import { requireActionSuccess } from "@/lib/client/action-result";
 
 type InlineDeckMatchupEditorProps = {
   deckId: string;
@@ -118,8 +120,8 @@ export function InlineDeckMatchupEditor({ deckId, matchup }: InlineDeckMatchupEd
   const initialState = buildMatchupWorkspaceState(matchup);
   const [workspace, setWorkspace] = useState(initialState);
   const workspaceRef = useRef(workspace);
+  const savedWorkspaceRef = useRef(workspace);
   const { commitSerially, viewedVersionRef } = useMatchupViewedVersion(matchup.updatedAt);
-  const recordKeyRef = useRef(`${deckId}:${matchup.id}`);
   const [dialogCategory, setDialogCategory] = useState<NoteCollection | null>(null);
   const [noteDraft, setNoteDraft] = useState("");
   const [editingNote, setEditingNote] = useState<{
@@ -152,26 +154,26 @@ export function InlineDeckMatchupEditor({ deckId, matchup }: InlineDeckMatchupEd
 
       await commitSerially(async (expectedVersion) => {
         formData.set("expectedUpdatedAt", expectedVersion);
-        const result = await updateDeckMatchupPlanAction(formData);
+        const result = requireActionSuccess(await updateDeckMatchupPlanAction(formData));
         return result.updatedAt;
       });
+      savedWorkspaceRef.current = nextState;
     }
   });
 
-  useEffect(() => {
-    const nextRecordKey = `${deckId}:${matchup.id}`;
-    if (recordKeyRef.current === nextRecordKey) {
-      return;
-    }
-
-    recordKeyRef.current = nextRecordKey;
-    viewedVersionRef.current = matchup.updatedAt;
-    const nextState = buildMatchupWorkspaceState(matchup);
-    workspaceRef.current = nextState;
-    setWorkspace(nextState);
-    resetSavedValue(nextState);
-    setExpandedCategories(new Set(["earlyGame", "strategyNotes"]));
-  }, [deckId, matchup, resetSavedValue, viewedVersionRef]);
+  useAdoptServerValue({
+    adopt(nextState) {
+      savedWorkspaceRef.current = nextState;
+      workspaceRef.current = nextState;
+      setWorkspace(nextState);
+      resetSavedValue(nextState);
+    },
+    currentValueRef: workspaceRef,
+    savedValueRef: savedWorkspaceRef,
+    serverValue: initialState,
+    serverVersion: matchup.updatedAt,
+    viewedVersionRef
+  });
 
   function commitWorkspace(nextState: MatchupWorkspaceState) {
     workspaceRef.current = nextState;

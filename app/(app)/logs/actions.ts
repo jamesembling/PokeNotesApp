@@ -10,7 +10,10 @@ import {
   getBattleLogOpponentDisplayName
 } from "@/lib/battle-log/display";
 import { buildDeckArchetypeId } from "@/lib/decks/archetype";
-import { resolveBattleLogImportInput } from "@/lib/battle-log/training-court";
+import {
+  resolveBattleLogImportInput,
+  TrainingCourtImportError
+} from "@/lib/battle-log/training-court";
 import {
   resolveConservativeDeckLink
 } from "@/lib/log-import/deck-linking";
@@ -50,8 +53,10 @@ import {
 import { getLogById, getLogsWindow } from "@/lib/db/logs";
 import {
   resolveActionFailure,
+  toActionFailureResult,
   userFacingActionError
 } from "@/lib/server/action-errors";
+import type { FailedActionResult } from "@/lib/server/action-errors";
 import { getFormRedirectPath } from "@/lib/server/action-redirect";
 import { parseStringArray } from "@/lib/server/form-values";
 import {
@@ -109,10 +114,14 @@ export type SaveActionResult = {
   redirectTo: string;
 };
 
-export type SaveMatchNotesResult = {
-  matchNotes: string | null;
-  ok: true;
-};
+export type SaveMatchNotesResult =
+  | {
+      matchNotes: string | null;
+      ok: true;
+    }
+  | FailedActionResult;
+
+export type BulkLogActionResult = (BulkLogMutationResult & { ok: true }) | FailedActionResult;
 
 function joinSprites(slugs: string[]) {
   return Array.from(
@@ -329,7 +338,7 @@ export async function parseLogAction(formData: FormData): Promise<ParseLogAction
     });
     return review;
   } catch (error) {
-    if (error instanceof ImportLogValidationError) {
+    if (error instanceof ImportLogValidationError || error instanceof TrainingCourtImportError) {
       return {
         error: error.message
       };
@@ -492,11 +501,12 @@ export async function saveMatchNotesAction(
       ok: true
     };
   } catch (error) {
-    if (error instanceof MatchNotesWriteConflictError) {
-      throw userFacingActionError("This battle log is unavailable.");
-    }
+    const failure =
+      error instanceof MatchNotesWriteConflictError
+        ? userFacingActionError("This battle log is unavailable.")
+        : error;
 
-    throw resolveActionFailure(error, {
+    return toActionFailureResult(failure, {
       action: "saveMatchNotes",
       area: "logs",
       fallbackMessage: "We couldn't save those match notes right now.",
@@ -601,7 +611,7 @@ export async function bulkAssignDeckListAction(input: {
   logIds: string[];
   linkedDeckId?: string | null;
   linkedDeckListId: string;
-}): Promise<BulkLogMutationResult> {
+}): Promise<BulkLogActionResult> {
   const logIds = Array.from(
     new Set(
       compactMap(input.logIds ?? [], (value) => String(value || "").trim())
@@ -627,7 +637,7 @@ export async function bulkAssignDeckListAction(input: {
       userId: user.id
     });
 
-    return await mutateOwnedLogs({
+    const result = await mutateOwnedLogs({
       supabase,
       userId: user.id,
       logIds,
@@ -637,8 +647,10 @@ export async function bulkAssignDeckListAction(input: {
         revalidateDeckAndLogWorkspace();
       }
     });
+
+    return { ...result, ok: true };
   } catch (error) {
-    throw resolveActionFailure(error, {
+    return toActionFailureResult(error, {
       action: "bulkAssignDeckList",
       area: "logs",
       fallbackMessage: "We couldn't update those linked deck lists right now.",
@@ -654,7 +666,7 @@ export async function loadMoreLogsAction(cursor?: string) {
   return hydrateLogWindowDeckListNames(user.id, getLogsWindow(user.id, { cursor }));
 }
 
-export async function deleteLogsAction(logIdsInput: string[]): Promise<BulkLogMutationResult> {
+export async function deleteLogsAction(logIdsInput: string[]): Promise<BulkLogActionResult> {
   const logIds = Array.from(
     new Set(
       compactMap(logIdsInput ?? [], (value) => String(value || "").trim())
@@ -667,7 +679,7 @@ export async function deleteLogsAction(logIdsInput: string[]): Promise<BulkLogMu
       throw userFacingActionError("Select at least one battle log.");
     }
 
-    return await mutateOwnedLogs({
+    const result = await mutateOwnedLogs({
       supabase,
       userId: user.id,
       logIds,
@@ -677,26 +689,16 @@ export async function deleteLogsAction(logIdsInput: string[]): Promise<BulkLogMu
         revalidateDeckAndLogWorkspace();
       }
     });
+
+    return { ...result, ok: true };
   } catch (error) {
-    throw resolveActionFailure(error, {
+    return toActionFailureResult(error, {
       action: "deleteLogs",
       area: "logs",
       fallbackMessage: "We couldn't delete those battle logs right now.",
       route: "/logs"
     });
   }
-}
-
-export async function deleteLogAction(logIdInput: string): Promise<BulkLogMutationResult> {
-  await requireAuth();
-
-  const logId = String(logIdInput || "").trim();
-
-  if (!logId) {
-    throw userFacingActionError("Missing battle log ID.");
-  }
-
-  return deleteLogsAction([logId]);
 }
 
 export async function createLogShareAction(logId: string): Promise<{

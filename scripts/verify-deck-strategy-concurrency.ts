@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { resolve } from "node:path";
 import { config as loadDotenv } from "dotenv";
 import { createClient } from "@supabase/supabase-js";
+import { updateDeckMatchupHeader } from "@/lib/decks/matchup-service";
 import { commitDeckStrategy } from "@/lib/decks/strategy-service";
 
 const rootDir = resolve(import.meta.dirname, "..");
@@ -48,6 +49,27 @@ async function deckVersion() {
   const { data, error } = await admin.from("decks").select("updated_at").eq("id", deckId).single();
   if (error) throw error;
   return data.updated_at as string;
+}
+
+/** The version a freshly loaded Matchup page sends: the relational row's timestamp. */
+async function matchupVersion() {
+  const { data, error } = await admin
+    .from("deck_matchups")
+    .select("updated_at")
+    .eq("id", `${deckId}-matchup`)
+    .single();
+  if (error) throw error;
+  return data.updated_at as string;
+}
+
+function matchupHeaderForm(version: string, goPreference: string) {
+  const formData = new FormData();
+  formData.set("deckId", deckId);
+  formData.set("matchupId", `${deckId}-matchup`);
+  formData.set("expectedUpdatedAt", version);
+  formData.set("format", "Standard");
+  formData.set("goPreference", goPreference);
+  return formData;
 }
 
 async function main() {
@@ -145,7 +167,24 @@ async function main() {
       setup_goals: ["Bench two Dreepy"]
     });
 
-    console.log("Deck Strategy concurrency verified: unrelated Deck version changes retry; Strategy edits conflict.");
+    // A Matchup saves from the version its page loaded, before and after an earlier edit.
+    const user = { id: userId } as Parameters<typeof updateDeckMatchupHeader>[0]["user"];
+    const staleMatchupVersion = await matchupVersion();
+    await updateDeckMatchupHeader({ formData: matchupHeaderForm(staleMatchupVersion, "First"), supabase, user });
+    await updateDeckMatchupHeader({ formData: matchupHeaderForm(await matchupVersion(), "Second"), supabase, user });
+    await assert.rejects(
+      updateDeckMatchupHeader({ formData: matchupHeaderForm(staleMatchupVersion, "First"), supabase, user }),
+      /changed in another tab/
+    );
+    const { data: matchup, error: matchupReadError } = await admin
+      .from("deck_matchups")
+      .select("go_preference")
+      .eq("id", `${deckId}-matchup`)
+      .single();
+    if (matchupReadError) throw matchupReadError;
+    assert.equal(matchup.go_preference, "Second");
+
+    console.log("Deck Strategy concurrency verified: unrelated Deck version changes retry; Strategy edits conflict; Matchups save from their loaded version.");
   } finally {
     await admin.from("deck_matchups").delete().eq("deck_id", deckId);
     await admin.from("decks").delete().eq("id", deckId);

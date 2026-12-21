@@ -4,10 +4,12 @@ import { createRequire } from "node:module";
 import test, { afterEach } from "node:test";
 import { createElement } from "react";
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import type { SaveMatchNotesResult } from "@/app/(app)/logs/actions";
 import type { MatchNotesDialogProps } from "@/components/ui/MatchNotesDialog";
 
 const require = createRequire(import.meta.url);
-let saveNotes = async (_formData: FormData): Promise<void> => {};
+const saved: SaveMatchNotesResult = { ok: true, matchNotes: null };
+let saveNotes = async (_formData: FormData): Promise<SaveMatchNotesResult> => saved;
 let refreshCount = 0;
 const actionsPath = require.resolve("../app/(app)/logs/actions.ts");
 require.cache[actionsPath] = {
@@ -37,7 +39,7 @@ const noteProps: MatchNotesDialogProps = {
 afterEach(() => {
   cleanup();
   refreshCount = 0;
-  saveNotes = async () => {};
+  saveNotes = async () => saved;
 });
 
 test("Match notes reopen from saved data and keep active edits across same-record refreshes", async () => {
@@ -65,7 +67,7 @@ test("Match notes reopen from saved data and keep active edits across same-recor
   let resolveSave!: () => void;
   saveNotes = () =>
     new Promise((resolve) => {
-      resolveSave = resolve;
+      resolveSave = () => resolve(saved);
     });
   fireEvent.submit(screen.getByRole("textbox", { name: "Match notes" }).closest("form")!);
   view.rerender(
@@ -85,12 +87,12 @@ test("Match notes reopen from saved data and keep active edits across same-recor
 });
 
 test("Match notes keep a pending save in its editor and allow retry after failure", async () => {
-  let rejectSave!: (error: Error) => void;
+  let failSave!: (message: string) => void;
   const submissions: FormData[] = [];
   saveNotes = (data) => {
     submissions.push(data);
-    return new Promise((_, reject) => {
-      rejectSave = reject;
+    return new Promise((resolve) => {
+      failSave = (message) => resolve({ ok: false, message });
     });
   };
   const changes: boolean[] = [];
@@ -107,12 +109,13 @@ test("Match notes keep a pending save in its editor and allow retry after failur
   fireEvent.click(screen.getByRole("button", { name: "Close dialog" }));
   fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape" });
   assert.deepEqual(changes, [], "pending saves cannot dismiss their editor");
-  await act(async () => rejectSave(new Error("Network unavailable")));
-  assert.match(screen.getByRole("alert").textContent ?? "", /Network unavailable/);
+  await act(async () => failSave("This battle log is unavailable."));
+  assert.match(screen.getByRole("alert").textContent ?? "", /This battle log is unavailable/);
   assert.equal(note.value, "Retry this note");
   assert.equal(note.disabled, false);
   saveNotes = async (data) => {
     submissions.push(data);
+    return saved;
   };
   fireEvent.submit(form);
   await waitFor(() => assert.deepEqual(changes, [false]));

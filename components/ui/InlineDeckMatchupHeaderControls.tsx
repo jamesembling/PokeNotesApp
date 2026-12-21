@@ -1,8 +1,9 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { updateDeckMatchupHeaderAction } from "@/app/(app)/decks/actions";
 import { useMatchupViewedVersion } from "@/components/hooks/useMatchupViewedVersion";
+import { useAdoptServerValue } from "@/components/hooks/useAdoptServerValue";
 import { useCoalescedAutosave } from "@/components/hooks/useCoalescedAutosave";
 import { AppSelect } from "@/components/shadcn/app-select";
 import { Button } from "@/components/shadcn/button";
@@ -12,6 +13,7 @@ import { useSiteFormats } from "@/components/ui/SiteFormatsProvider";
 import headerStyles from "@/components/ui/deck-strategy/matchup-header.module.css";
 import styles from "@/components/ui/deck-strategy/strategy.module.css";
 import type { DeckMatchup, GoPreference, MatchupFavorability } from "@/types/index";
+import { requireActionSuccess } from "@/lib/client/action-result";
 
 type InlineDeckMatchupHeaderControlsProps = {
   deckId: string;
@@ -46,7 +48,8 @@ export function InlineDeckMatchupHeaderControls({
 }: InlineDeckMatchupHeaderControlsProps) {
   const { defaultFormat, options: siteFormatOptions } = useSiteFormats();
   const [headerState, setHeaderState] = useState<HeaderState>(() => buildHeaderState(matchup));
-  const recordKeyRef = useRef(`${deckId}:${matchup.id}`);
+  const headerStateRef = useRef(headerState);
+  const savedHeaderRef = useRef(headerState);
   const { commitSerially, viewedVersionRef } = useMatchupViewedVersion(matchup.updatedAt);
   const {
     errorMessage,
@@ -66,24 +69,33 @@ export function InlineDeckMatchupHeaderControls({
 
       await commitSerially(async (expectedVersion) => {
         formData.set("expectedUpdatedAt", expectedVersion);
-        const result = await updateDeckMatchupHeaderAction(formData);
+        const result = requireActionSuccess(await updateDeckMatchupHeaderAction(formData));
         return result.updatedAt;
       });
+      savedHeaderRef.current = nextState;
     }
   });
 
-  useEffect(() => {
-    const nextRecordKey = `${deckId}:${matchup.id}`;
-    if (recordKeyRef.current === nextRecordKey) {
-      return;
-    }
-
-    recordKeyRef.current = nextRecordKey;
-    viewedVersionRef.current = matchup.updatedAt;
-    const nextState = buildHeaderState(matchup);
+  function changeHeader(change: Partial<HeaderState>) {
+    const nextState = { ...headerStateRef.current, ...change };
+    headerStateRef.current = nextState;
     setHeaderState(nextState);
-    resetSavedValue(nextState);
-  }, [deckId, matchup, resetSavedValue, viewedVersionRef]);
+    saveHeader(nextState);
+  }
+
+  useAdoptServerValue({
+    adopt(nextState) {
+      savedHeaderRef.current = nextState;
+      headerStateRef.current = nextState;
+      setHeaderState(nextState);
+      resetSavedValue(nextState);
+    },
+    currentValueRef: headerStateRef,
+    savedValueRef: savedHeaderRef,
+    serverValue: buildHeaderState(matchup),
+    serverVersion: matchup.updatedAt,
+    viewedVersionRef
+  });
 
   const statusLabel = useMemo(() => {
     if (saveStatus === "saving") {
@@ -115,14 +127,7 @@ export function InlineDeckMatchupHeaderControls({
         <div className={headerStyles.turnField}>
           <span className={headerStyles.label}>Prefer to Go</span>
           <Tabs
-            onValueChange={(value) => {
-              const nextState = {
-                ...headerState,
-                goPreference: value as GoPreference
-              };
-              setHeaderState(nextState);
-              saveHeader(nextState);
-            }}
+            onValueChange={(value) => changeHeader({ goPreference: value as GoPreference })}
             value={headerState.goPreference}
           >
             <SegmentedControl
@@ -143,14 +148,7 @@ export function InlineDeckMatchupHeaderControls({
             aria-label="Matchup favour"
             className={headerStyles.select}
             id="inline-matchup-favor"
-            onChange={(value) => {
-              const nextState = {
-                ...headerState,
-                matchupFavor: value as MatchupFavorability
-              };
-              setHeaderState(nextState);
-              saveHeader(nextState);
-            }}
+            onChange={(value) => changeHeader({ matchupFavor: value as MatchupFavorability })}
             options={[
               { label: "Select favour", value: "" },
               ...MATCHUP_FAVOR_OPTIONS.map((option) => ({
@@ -169,14 +167,7 @@ export function InlineDeckMatchupHeaderControls({
             aria-label="Format"
             className={headerStyles.select}
             id="inline-matchup-format"
-            onChange={(value) => {
-              const nextState = {
-                ...headerState,
-                format: value
-              };
-              setHeaderState(nextState);
-              saveHeader(nextState);
-            }}
+            onChange={(value) => changeHeader({ format: value })}
             options={formatOptions.map((option) => ({
               label: option,
               value: option

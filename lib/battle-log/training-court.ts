@@ -3,7 +3,7 @@ const TRAINING_COURT_LOG_PATH_PATTERN = /^\/ptcg\/logs\/[0-9a-f-]+\/?$/i;
 const TRAINING_COURT_LOG_URL_PATTERN =
   /^https?:\/\/(?:www\.)?trainingcourt\.app\/ptcg\/logs\/[0-9a-f-]+(?:\/)?(?:[?#].*)?$/i;
 
-class TrainingCourtImportError extends Error {
+export class TrainingCourtImportError extends Error {
   constructor(message: string) {
     super(message);
     this.name = "TrainingCourtImportError";

@@ -5,6 +5,7 @@ import {
 } from "@/app/(app)/deck-lists/actions";
 import { Button } from "@/components/shadcn/button";
 import { DeleteDeckListButton } from "@/components/ui/DeleteDeckListButton";
+import { DeckListAssociationForm } from "@/components/ui/DeckListAssociationForm";
 import { DeckListProfile } from "@/components/ui/DeckListProfile";
 import { ChevronDown } from "lucide-react";
 import styles from "@/components/ui/deck-list/profile.module.css";
@@ -100,26 +101,14 @@ export default async function FirstClassDeckListPage({ params, searchParams }: D
               {deckList.deckId ? "Change association" : "Link a Deck Strategy"}
               <ChevronDown aria-hidden="true" className="size-4 shrink-0" />
             </summary>
-            <form action={setDeckListAssociationAction} className={styles.associationForm}>
-              <input name="deckListId" type="hidden" value={deckList.id} />
-              <input name="updatedAt" type="hidden" value={deckList.updatedAt} />
-              <label className={styles.associationLabel} htmlFor="deck-list-strategy">
-                Deck Strategy
-                <select
-                  className={styles.associationSelect}
-                  defaultValue={deckList.deckId ?? ""}
-                  id="deck-list-strategy"
-                  name="deckId"
-                >
-                  <option value="">Standalone</option>
-                  {strategyOptions.map((strategy) => (
-                    <option key={strategy.id} value={strategy.id}>{strategy.name}</option>
-                  ))}
-                </select>
-              </label>
-              <p className={styles.associationHint}>Choose Standalone to keep this list without a linked strategy.</p>
-              <Button type="submit" variant="outline">Save association</Button>
-            </form>
+            <DeckListAssociationForm
+              action={setDeckListAssociationAction}
+              deckId={deckList.deckId ?? ""}
+              deckListId={deckList.id}
+              key={deckList.updatedAt}
+              strategies={strategyOptions}
+              updatedAt={deckList.updatedAt}
+            />
           </details>
         )}
       />

@@ -5,7 +5,6 @@ import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
 import {
   bulkAssignDeckListAction,
-  deleteLogAction,
   deleteLogsAction,
   loadMoreLogsAction
 } from "@/app/(app)/logs/actions";
@@ -34,6 +33,7 @@ import type {
   DeckListSelectionOption,
   DeckSelectionOption
 } from "@/types/index";
+import { requireActionSuccess } from "@/lib/client/action-result";
 
 type LogGroup = {
   date: string;
@@ -578,11 +578,13 @@ export function LogsManager({
 
   function handleApplyDeckList() {
     runAsyncAction(async () => {
-      const result = await bulkAssignDeckListAction({
-        logIds: selectedLogIds,
-        linkedDeckId: selectedDeckId,
-        linkedDeckListId: selectedDeckListId
-      });
+      const result = requireActionSuccess(
+        await bulkAssignDeckListAction({
+          logIds: selectedLogIds,
+          linkedDeckId: selectedDeckId,
+          linkedDeckListId: selectedDeckListId
+        })
+      );
       reportBulkResult(result, "updated");
     });
   }
@@ -617,10 +619,7 @@ export function LogsManager({
     const idsToDelete = deletePrompt.ids;
     setDeletePrompt(null);
     runAsyncAction(async () => {
-      const result =
-        idsToDelete.length === 1
-          ? await deleteLogAction(idsToDelete[0])
-          : await deleteLogsAction(idsToDelete);
+      const result = requireActionSuccess(await deleteLogsAction(idsToDelete));
       reportBulkResult(result, "deleted");
     });
   }

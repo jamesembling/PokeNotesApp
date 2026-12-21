@@ -26,6 +26,7 @@ import { FormatSelect } from "@/components/ui/FormatSelect";
 import { useSiteFormats } from "@/components/ui/SiteFormatsProvider";
 import type { Deck, PokemonOption } from "@/types/index";
 import { normalizeRedirectPath } from "@/lib/client/redirect-path";
+import { requireActionSuccess } from "@/lib/client/action-result";
 
 export type DeckEditorDeck = Omit<Deck, "deckLists" | "matchups">;
 
@@ -78,6 +79,26 @@ function SaveButton({
 
 function parseSetupGoals(value: string[]) {
   return value.join("\n");
+}
+
+/**
+ * Leave out notes the user did not touch here, so saving a rename from an older page cannot
+ * put back Strategy notes that have since changed on another device.
+ */
+function dropUntouchedStrategyFields(formData: FormData, deck: DeckEditorDeck) {
+  const loaded = {
+    coreStrategy: deck.coreStrategy,
+    generalNotes: deck.generalNotes,
+    goPreference: deck.goPreference,
+    resourcePlan: deck.resourcePlan,
+    setupGoals: parseSetupGoals(deck.setupGoals)
+  };
+  const withoutLineEndings = (value: unknown) => String(value ?? "").replaceAll("\r\n", "\n");
+  for (const [name, value] of Object.entries(loaded)) {
+    if (withoutLineEndings(formData.get(name)) === withoutLineEndings(value)) {
+      formData.delete(name);
+    }
+  }
 }
 
 export function DeckEditorDialog({
@@ -170,9 +191,14 @@ export function DeckEditorDialog({
     setActionError("");
     setShowDeleteConfirmation(false);
     setSaveState("saving");
+    if (deck) {
+      dropUntouchedStrategyFields(formData, deck);
+    }
 
     try {
-      const result = await (isEditing ? updateDeckAction(formData) : createDeckAction(formData));
+      const result = requireActionSuccess(
+        await (isEditing ? updateDeckAction(formData) : createDeckAction(formData))
+      );
       setSaveState("success");
 
       clearCloseTimer();
@@ -211,7 +237,7 @@ export function DeckEditorDialog({
     try {
       const formData = new FormData();
       formData.set("deckId", deck.id);
-      const result = await deleteDeckAction(formData);
+      const result = requireActionSuccess(await deleteDeckAction(formData));
       closeDialog();
       router.push(result.redirectTo);
     } catch (error) {
@@ -256,8 +282,8 @@ export function DeckEditorDialog({
                       Delete this deck strategy?
                     </AlertTitle>
                     <AlertDescription className="text-foreground">
-                      Saved deck lists will be removed, and linked battle logs will stay in your
-                      account as unlinked records.
+                      Its matchup notes will be deleted. Your Deck Lists, Battle Logs and Tournaments
+                      stay in your account without a linked strategy.
                     </AlertDescription>
                   </div>
                   <ButtonGroup className="w-full sm:w-auto sm:shrink-0">
